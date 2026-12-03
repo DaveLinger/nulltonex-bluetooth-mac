@@ -93,6 +93,9 @@ enum Setup {
         }
 
         // 4. Print queue.
+        // Opened from a download: that copy isn't used anymore.
+        let copiedNote = target.standardizedFileURL.path == source.path ? ""
+            : "\n\nYou can delete the Y813PrintService you downloaded (and its zip). The installed copy is in \(target.deletingLastPathComponent().path.replacingOccurrences(of: home.path, with: "~"))."
         var queueNote = ""
         if !queueExists() {
             let lpArgs = ["-p", queue, "-E", "-v", uri, "-m", "everywhere", "-D", "Y813 Label Printer", "-L", "Bluetooth LE"]
@@ -104,13 +107,13 @@ enum Setup {
         // 5. Report.
         if bluetooth == "denied" {
             if ask("Bluetooth permission is off",
-                   "Installed, but labels can't print until you turn on “Y813PrintService” in System Settings › Privacy & Security › Bluetooth.\(queueNote)",
+                   "Installed, but labels can't print until you turn on “Y813PrintService” in System Settings › Privacy & Security › Bluetooth.\(queueNote)\(copiedNote)",
                    ["Open Settings", "Later"]) == .alertFirstButtonReturn {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth")!)
             }
         } else {
             _ = ask(queueNote.isEmpty ? "Y813 Label Printer is ready" : "Almost done",
-                    "Turn the printer on, open a 4×6 label PDF and print it to “Y813 Label Printer”. Leave the paper size at 4 × 6 in and scaling at 100 %.\(queueNote)",
+                    "Turn the printer on, open a 4×6 label PDF and print it to “Y813 Label Printer”. Leave the paper size at 4 × 6 in and scaling at 100 %.\(queueNote)\(copiedNote)",
                     ["Done"])
         }
     }

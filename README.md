@@ -18,6 +18,8 @@ It works as a **NULLTONEX Bluetooth printer driver for macOS**: once installed, 
 
 Then turn the printer on and print a label to **Y813 Label Printer**.
 
+Install puts its own copy in your Applications folder, so afterwards you can delete the downloaded **Y813PrintService** and the zip.
+
 > [!TIP]
 > There's no Bluetooth pairing. Don't pair the printer in System Settings: the Mac finds it by itself each time you print.
 
@@ -153,7 +155,7 @@ The Swift encoder must stay byte-identical to the vendor app's captured jobs and
 
 Python scripts that use Bluetooth must run from **Terminal.app**, not from a shell inside another app (an IDE or agent), or macOS kills them. See [docs/capturing.md](docs/capturing.md).
 
-**Releases:** bump `VERSION`, commit, then push a matching tag (`git tag v0.2.1 && git push --tags`). GitHub Actions builds the universal app, signs it with the Developer ID certificate, has Apple notarize it, staples the ticket, runs the tests, and publishes `Y813PrintService.zip` and `install.sh`. The signing secrets it needs are listed in [release.yml](.github/workflows/release.yml). To sign and notarize locally, see the comment at the top of [macos/build.sh](macos/build.sh).
+**Releases:** bump `VERSION`, commit, then push a matching tag (`git tag v0.2.1 && git push --tags`). GitHub Actions builds the universal app, signs it with the Developer ID certificate, has Apple notarize it, staples the ticket, runs the tests, and publishes `Y813PrintService.zip`. The signing secrets it needs are listed in [release.yml](.github/workflows/release.yml). To sign and notarize locally, see the comment at the top of [macos/build.sh](macos/build.sh).
 
 ## Disclaimer
 
