@@ -18,8 +18,43 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Check tag matches VERSION
         run: test "v$(cat VERSION)" = "$GITHUB_REF_NAME"
-      - name: Build universal app and zip
-        run: macos/build.sh --zip
+
+      # Secrets (repo Settings > Secrets and variables > Actions):
+      #   DEVELOPER_ID_P12           base64 of the exported "Developer ID Application" certificate + key (.p12)
+      #   DEVELOPER_ID_P12_PASSWORD  the .p12 export password
+      #   NOTARY_KEY_P8              base64 of the App Store Connect API key (AuthKey_XXXX.p8)
+      #   NOTARY_KEY_ID              that key's ID
+      #   NOTARY_ISSUER_ID           the issuer ID shown on the App Store Connect API keys page
+      - name: Import signing certificate
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+        run: |
+          for v in P12 P12_PASSWORD NOTARY_KEY_P8; do
+            [[ -n ${!v} ]] || { echo "::error::missing signing secret for $v"; exit 1; }
+          done
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 24)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          echo "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
+          [[ -n $IDENTITY ]] || { echo "::error::no Developer ID Application identity in DEVELOPER_ID_P12"; exit 1; }
+          echo "Y813_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build, sign, notarize and zip
+        env:
+          Y813_NOTARY_KEY: ${{ runner.temp }}/notary.p8
+          Y813_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          Y813_NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: macos/build.sh --notarize
       - name: Tests
         run: python -m unittest discover -s tests -v
       - name: Publish release
@@ -29,3 +64,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             macos/build/Y813PrintService.zip install.sh \
             --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Clean up keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8"

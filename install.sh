@@ -12,12 +12,16 @@ set -euo pipefail
 
 REPO=DaveLinger/nulltonex-bluetooth-mac
 ZIP_URL="${Y813_ZIP_URL:-https://github.com/$REPO/releases/latest/download/Y813PrintService.zip}"
+TEAM_ID=639MP5DV3C   # Apple Developer team that signs the releases
 LABEL=local.y813.printservice
 APP="$HOME/Applications/Y813PrintService.app"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/Y813PrintService.log"
 URI=ipp://127.0.0.1:8631/ipp/print
 DOMAIN="gui/$(id -u)"
+# Keep using an existing install's location (opening the app from Finder installs it to /Applications).
+EXISTING=$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$PLIST" 2>/dev/null | sed 's|/Contents/MacOS/.*||' || true)
+[[ $EXISTING == */Y813PrintService.app && -d $EXISTING ]] && APP=$EXISTING
 
 say() { print -P "%B==>%b $*"; }
 die() { print -P "%F{red}error:%f $*" >&2; exit 1; }
@@ -75,12 +79,23 @@ case $MODE in
     ;;
 esac
 [[ -x $TMP/Y813PrintService.app/Contents/MacOS/Y813PrintService ]] || die "no Y813PrintService.app in the download"
-# A browser download marks files as quarantined; the app is ad-hoc signed, so clear it for this copy.
-xattr -dr com.apple.quarantine "$TMP/Y813PrintService.app" 2>/dev/null || true
+# Releases are signed with the project's Developer ID and notarized by Apple. Check that before installing.
+# Builds from source (and releases before 0.2.0) are ad-hoc signed: clear the quarantine flag on those instead.
+TEAM=$(codesign -dv "$TMP/Y813PrintService.app" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+if [[ $TEAM == "$TEAM_ID" ]]; then
+  spctl --assess --type execute "$TMP/Y813PrintService.app" 2>/dev/null \
+    || die "the app's signature or notarization didn't verify; not installing it"
+  say "Verified: signed by the developer and notarized by Apple"
+elif [[ -z $TEAM || $TEAM == "not set" ]]; then
+  codesign --verify "$TMP/Y813PrintService.app" 2>/dev/null || die "the app's signature is broken; not installing it"
+  xattr -dr com.apple.quarantine "$TMP/Y813PrintService.app" 2>/dev/null || true
+else
+  die "the app is signed by an unexpected developer ($TEAM); not installing it"
+fi
 
-say "Installing $(defaults read "$TMP/Y813PrintService.app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo '') to ~/Applications"
+say "Installing $(defaults read "$TMP/Y813PrintService.app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo '') to ${APP:h}"
 stop_service
-mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+mkdir -p "${APP:h}" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 rm -rf "$APP"
 ditto "$TMP/Y813PrintService.app" "$APP"
 

@@ -12,51 +12,47 @@ It works as a **NULLTONEX Bluetooth printer driver for macOS**: once installed, 
 
 ## Install
 
-Open **Terminal** (Applications → Utilities → Terminal), paste this line and press Return:
+1. Download **[Y813PrintService.zip](https://github.com/DaveLinger/nulltonex-bluetooth-mac/releases/latest/download/Y813PrintService.zip)** and open it.
+2. Double-click **Y813PrintService** and click **Install**. If macOS says it was downloaded from the internet, click **Open**.
+3. When macOS asks whether **Y813 Print Service** may use Bluetooth, click **Allow**. Adding the printer may ask for an administrator's password.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/DaveLinger/nulltonex-bluetooth-mac/main/install.sh | zsh
-```
-
-When macOS asks whether **Y813 Print Service** may use Bluetooth, click **Allow**. Then turn the printer on and print.
+Then turn the printer on and print a label to **Y813 Label Printer**.
 
 > [!TIP]
 > There's no Bluetooth pairing. Don't pair the printer in System Settings: the Mac finds it by itself each time you print.
 
 **You need:**
-- a Mac with Bluetooth, Intel or Apple Silicon (developed on macOS 27; earlier versions untested)
-- an admin account (to add the printer)
+- a Mac with Bluetooth, Intel or Apple Silicon, running macOS 14 or later (developed on macOS 27)
+- an admin account, or an administrator's password, to add the printer
 - a NULLTONEX 4×6 Bluetooth label printer with 100 × 150 mm (4×6) labels. See [Is my printer supported?](#is-my-printer-supported)
 
 <details>
-<summary>What the installer does</summary>
+<summary>What Install does</summary>
 
-1. Downloads the latest release of **Y813PrintService.app** to `~/Applications`.
+1. Copies **Y813PrintService.app** to your Applications folder.
 2. Asks macOS for Bluetooth permission.
 3. Starts a small background service that runs at login.
 4. Adds a printer called **Y813 Label Printer**.
 
-No developer tools are needed. The app is open source and ad-hoc signed, not signed with a paid Apple Developer ID, which is why it's installed from Terminal: a double-clicked download would be blocked by Gatekeeper.
+The app is signed with a Developer ID and notarized by Apple.
 </details>
 
 <details>
 <summary>Update or uninstall</summary>
 
-Run the install command again to update. To remove the printer, the background service and the app:
+**Update:** download the latest zip and open the app again. It replaces the old version.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/DaveLinger/nulltonex-bluetooth-mac/main/install.sh | zsh -s -- --uninstall
-```
+**Uninstall:** open **Y813PrintService** from your Applications folder and click **Uninstall…**. That removes the printer, the background service and the app.
 </details>
 
 <details>
-<summary>Install without piping a script into your shell</summary>
-
-Download `install.sh` and `Y813PrintService.zip` from the [latest release](https://github.com/DaveLinger/nulltonex-bluetooth-mac/releases/latest), read the script, then run:
+<summary>Install from Terminal instead</summary>
 
 ```bash
-zsh ~/Downloads/install.sh --app ~/Downloads/Y813PrintService.zip
+curl -fsSL https://raw.githubusercontent.com/DaveLinger/nulltonex-bluetooth-mac/main/install.sh | zsh
 ```
+
+The script does the same steps and checks the app's signature first. Add `-s -- --uninstall` to the end to remove everything.
 </details>
 
 ## Printing
@@ -104,7 +100,7 @@ The printer doesn't use Bluetooth pairing, so anyone within Bluetooth range (abo
 
 - **"Printer not found":** the printer is off or out of range, or another device is connected to it.
 - **Only one connection at a time:** the printer accepts a single Bluetooth connection. If another device or app, such as a phone, is connected to it, the Mac can't reach it. Disconnect the other device and print again. This service connects only while a job is printing, so it won't block other devices between jobs.
-- **"Bluetooth permission not granted" or "timed out waiting for Bluetooth":** turn on **Y813PrintService** in System Settings → Privacy & Security → Bluetooth, then run the install command again.
+- **"Bluetooth permission not granted" or "timed out waiting for Bluetooth":** turn on **Y813PrintService** in System Settings → Privacy & Security → Bluetooth, then open the app again.
 - **A failed label never reprints on its own.** The service retries only failures that happened before any data was sent, so a paid label can't print twice.
 - **Log:** `~/Library/Logs/Y813PrintService.log` records each job's size, scaling and Bluetooth steps. It never records label contents.
 
@@ -134,8 +130,8 @@ Tested on macOS 27.0.1 (Apple M2) with a `Y813_XXXX_BLE` printer and 100 × 150 
 ## Development
 
 ```
-install.sh        installer (downloads the release, or --from-source)
-macos/            Swift print service (build.sh, Sources/)
+install.sh        Terminal installer (downloads the release, or --from-source)
+macos/            Swift print service and its double-click setup (build.sh, Sources/, Resources/)
 src/y813/         Python reference: tspl.py (encoder), raster.py (PDF → raster), ble.py (bleak sender)
 scripts/          y813_print.py (PDF → job / send), research tools (recon, pklg extractor, TSPL decoder, fixtures)
 tests/            unittest suite; tests/golden/ holds the byte streams the vendor app sent (test images only)
@@ -157,7 +153,7 @@ The Swift encoder must stay byte-identical to the vendor app's captured jobs and
 
 Python scripts that use Bluetooth must run from **Terminal.app**, not from a shell inside another app (an IDE or agent), or macOS kills them. See [docs/capturing.md](docs/capturing.md).
 
-**Releases:** bump `VERSION`, commit, then push a matching tag (`git tag v0.1.1 && git push --tags`). GitHub Actions builds the universal app, runs the tests, and publishes `Y813PrintService.zip` and `install.sh`.
+**Releases:** bump `VERSION`, commit, then push a matching tag (`git tag v0.2.1 && git push --tags`). GitHub Actions builds the universal app, signs it with the Developer ID certificate, has Apple notarize it, staples the ticket, runs the tests, and publishes `Y813PrintService.zip` and `install.sh`. The signing secrets it needs are listed in [release.yml](.github/workflows/release.yml). To sign and notarize locally, see the comment at the top of [macos/build.sh](macos/build.sh).
 
 ## Disclaimer
 

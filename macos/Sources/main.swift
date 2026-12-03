@@ -1,6 +1,7 @@
 // Y813 Print Service: local IPP printer that prints label PDFs to the Y813 over BLE.
 //
-//   Y813PrintService [serve] [--port 8631] [--density 11]   run the IPP server; density = print-quality normal
+//   Y813PrintService                                        (opened from Finder) install / update / uninstall dialogs
+//   Y813PrintService serve [--port 8631] [--density 11]     run the IPP server; density = print-quality normal
 //   Y813PrintService render <in.pdf> <out.pbm> [--fit auto|crop|shrink]
 //   Y813PrintService encode <in.pbm> <out.bin> --width-mm W --height-mm H [--density N]
 //   Y813PrintService print <in.pdf> [--density N]            render + send (needs Bluetooth permission)
@@ -46,7 +47,7 @@ let density = Int(option("--density") ?? "11") ?? 11
 let port = UInt16(option("--port") ?? "8631") ?? 8631
 // LaunchServices may pass -psn_* when launched via `open`.
 args.removeAll { $0.hasPrefix("-psn_") }
-let command = args.first ?? "serve"
+let command = args.first ?? "setup"
 
 func loadPDF(_ path: String) -> CGPDFDocument {
     guard let pdf = CGPDFDocument(URL(fileURLWithPath: path) as CFURL) else { fail("cannot read PDF \(path)") }
@@ -89,6 +90,9 @@ case "authorize":
     app.setActivationPolicy(.prohibited)
     app.run()
 
+case "setup":
+    Setup.run()
+
 case "version":
     print(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")
 
@@ -99,9 +103,9 @@ case "serve":
         try HTTPServer(port: port, handler: service.handle).start()
     } catch { fail("\(error)") }
     log("serving ipp://127.0.0.1:\(port)/ipp/print (density \(density))")
-    let app = NSApplication.shared
-    app.setActivationPolicy(.prohibited)
-    app.run()
+    // No NSApplication here: an AppKit app registers with LaunchServices, which would then swallow
+    // a double-click on the installed app instead of opening the setup dialog.
+    RunLoop.main.run()
 
 default:
     fail("unknown command \(command)")
